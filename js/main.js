@@ -1267,13 +1267,21 @@ function init() {
   }
 
   // Restaura a última escolha de modelo.
+  let restored = false;
   try {
     const saved = localStorage.getItem('transcriptall.model');
     if (saved && Array.from(els.modelSelect.options).some((o) => o.value === saved)) {
       els.modelSelect.value = saved;
+      restored = true;
     }
   } catch {
     /* localStorage indisponível */
+  }
+
+  // Primeira vez com uma chave do Gemini salva: usa o Live 1 como padrão
+  // (sem cota diária de requisições). Sem chave, mantém o Whisper local.
+  if (!restored && /^AIza/.test(getStoredKey())) {
+    els.modelSelect.value = 'gemini-transcribe-live-1';
   }
 
   transcript.model = exportModelName(els.modelSelect.value);

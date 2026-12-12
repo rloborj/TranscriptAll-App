@@ -1,17 +1,21 @@
 /**
  * TranscriptAll — Gemini (Google AI Studio) para transcrição na nuvem.
  *
- * Cliente REST da API Gemini com dois modelos opcionais:
+ * Cliente REST da API Gemini com três rotas, escolhidas pelo modelo:
  *  - Gemini 3.5 Transcribe: modelo dedicado de STT (via Interactions API);
  *  - Gemini 3.8 Flash: modelo geral multimodal (via generateContent com o
- *    áudio embutido), usado também para transcrever.
+ *    áudio embutido), usado também para transcrever;
+ *  - Gemini Transcribe Live 1 / 3.5 Transcribe Live: streaming pela Live API
+ *    (WebSocket) — ver js/gemini-live.js.
  *
  * Requer uma chave criada em https://aistudio.google.com/apikeys — a chave é
- * gratuita e os dois modelos são "free of charge" no plano free da API.
+ * gratuita e todos esses modelos são "free of charge" no plano free da API.
  *
  * A chave fica apenas no localStorage deste navegador. O áudio de cada trecho
  * vai direto do navegador para o Google (não passa pelo servidor local).
  */
+
+import { transcribeLive } from './gemini-live.js';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -22,6 +26,12 @@ export const GEMINI_LABEL = 'Gemini 3.5 Transcribe';
 /** Modelo geral Gemini (multimodal) usado também para transcrever. */
 export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
 export const GEMINI_FLASH_LABEL = 'Gemini 3.8 Flash';
+
+/** Modelos de transcrição em streaming (Live API / WebSocket). */
+export const GEMINI_LIVE_MODEL = 'gemini-transcribe-live-1';
+export const GEMINI_LIVE_LABEL = 'Gemini Transcribe Live 1';
+export const GEMINI_35_LIVE_MODEL = 'gemini-3.5-transcribe-live';
+export const GEMINI_35_LIVE_LABEL = 'Gemini 3.5 Transcribe Live';
 
 /** Valor da <option> que ativa o backend Gemini dedicado no seletor. */
 export const GEMINI_SELECT_VALUE = 'gemini-transcribe';
@@ -65,12 +75,22 @@ export function geminiLabel(modelKey) {
   const id = geminiModelId(modelKey);
   if (id === GEMINI_MODEL) return GEMINI_LABEL;
   if (id === GEMINI_FLASH_MODEL) return GEMINI_FLASH_LABEL;
+  if (id === GEMINI_LIVE_MODEL) return GEMINI_LIVE_LABEL;
+  if (id === GEMINI_35_LIVE_MODEL) return GEMINI_35_LIVE_LABEL;
   return id;
+}
+
+/** true quando o modelo transcreve pela Live API (WebSocket). */
+export function isLiveModel(modelId) {
+  return (
+    modelId === GEMINI_LIVE_MODEL ||
+    (typeof modelId === 'string' && modelId.endsWith('-transcribe-live'))
+  );
 }
 
 /** true quando o modelo tem endpoint dedicado de transcrição (Interactions API). */
 function isDedicatedTranscribe(modelId) {
-  return modelId === GEMINI_MODEL || modelId.endsWith('-transcribe');
+  return !isLiveModel(modelId) && (modelId === GEMINI_MODEL || modelId.endsWith('-transcribe'));
 }
 
 /** Lista de language_codes (vazio = detecção automática). */
@@ -218,6 +238,17 @@ export async function verifyKey(key, model = GEMINI_MODEL) {
     return { ok: true };
   } catch (error) {
     if (error.code === 429) return { ok: true }; // chave válida, só passou do limite
+    // Modelos da Live API podem não aparecer em /models: valida a chave no
+    // modelo base para não recusar uma chave boa.
+    if (error.code === 404 && model !== GEMINI_MODEL && isLiveModel(model)) {
+      try {
+        await request(`/models/${GEMINI_MODEL}`, { key });
+        return { ok: true };
+      } catch (fallback) {
+        if (fallback.code === 429) return { ok: true };
+        return { ok: false, message: fallback.message };
+      }
+    }
     return { ok: false, message: error.message };
   }
 }
@@ -263,6 +294,18 @@ export function extractText(data) {
  */
 export async function transcribeAudio({ key, pcm, lang, sampleRate = 16000, model }) {
   const modelId = model ?? GEMINI_MODEL;
+
+  // Live API (WebSocket): streaming — não passa pelo REST daqui embaixo.
+  if (isLiveModel(modelId)) {
+    return transcribeLive({
+      key,
+      pcm,
+      langCodes: languageCodes(lang),
+      model: `models/${modelId}`,
+      sampleRate,
+    });
+  }
+
   const wav = encodeWav(pcm, sampleRate);
   const data = isDedicatedTranscribe(modelId)
     ? await requestInteractions({ key, wav, lang, modelId })
