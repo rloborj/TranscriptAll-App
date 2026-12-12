@@ -29,6 +29,16 @@ $webMin = Join-Path $root 'vendor\transformers\transformers.web.min.js'
 $text = [System.IO.File]::ReadAllText($webMin)
 $text = $text.Replace('from"onnxruntime-web/webgpu"', 'from"../ort/ort.webgpu.bundle.min.mjs"')
 $text = $text.Replace('from"onnxruntime-common"', 'from"../ort-common/index.js"')
+
+# 1.2) Desativa a pré-carga do factory WASM via Blob (nk()): a extensão do Chrome
+#      proíbe blob: no CSP de páginas de extensão. Importar o .mjs original é
+#      seguro — em navegador, "globalThis.process?.versions?.node" é undefined.
+$old = 'let r=new Blob([s],{type:"text/javascript"});return URL.createObjectURL(r)'
+if ($text.Contains($old)) {
+    $text = $text.Replace($old, 'return t')
+} elseif (-not $text.Contains('s=s.replaceAll("globalThis.process?.versions?.node","false");return t')) {
+    Write-Error "Padrão do factory WASM (nk) não encontrado em transformers.web.min.js — revise o vendor."
+}
 [System.IO.File]::WriteAllText($webMin, $text, (New-Object System.Text.UTF8Encoding($false)))
 
 # 2) ONNX Runtime Web (bundle WebGPU + binários WASM asyncify)

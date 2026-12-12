@@ -94,8 +94,10 @@ aba, **sem precisar do `node server.js`**. A extensão não pede nenhuma permiss
 - A extensão usa as mesmas páginas/arquivos do app (`index.html`, `css/`, `js/`,
   `vendor/`, `assets/`) empacotados por `npm run package:ext` → `dist/` + ZIP do Release.
 - **CSP da extensão** (idêntica à tag `<meta>` do `index.html`, testada de ponta a ponta):
-  `script-src 'self' 'wasm-unsafe-eval' blob:` — dispensa scripts inline (por isso o
-  projeto não usa import map) e libera o WebAssembly e os workers do ONNX Runtime.
+  `script-src 'self' 'wasm-unsafe-eval'` — dispensa scripts inline (por isso o
+  projeto não usa import map) e libera o WebAssembly; o factory WASM do ONNX
+  Runtime é importado direto do arquivo (o `vendor.ps1` remove o wrap em Blob,
+  que a extensão proíbe no CSP).
 - A captura de tela/áudio usa `getDisplayMedia()` — a mesma API oficial recomendada
   pela documentação do Chrome para extensões; o diálogo de compartilhamento do
   navegador aparece normalmente.

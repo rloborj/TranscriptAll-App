@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="TranscriptAll — transcrição de tempo real de reuniões no Google Meet, Microsoft Teams e Zoom com IA gratuita: Whisper local (WebGPU) ou Gemini 3.5 Transcribe na nuvem com sua chave do AI Studio." />
   <title>TranscriptAll — Transcrição em tempo real com IA gratuita</title>
-  <!-- Mesma CSP da extensão do Chrome (manifest MV3): sem scripts inline,
-       libera WebAssembly ('wasm-unsafe-eval') e os workers/fábricas WASM do
-       ONNX Runtime, que o navegador carrega via blob:. -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' blob:; object-src 'self'" />
+  <!-- Mesma CSP da extensão do Chrome (manifest MV3): sem scripts inline e
+       libera WebAssembly ('wasm-unsafe-eval') — sem blob:, que a extensão
+       proíbe (o vendor importa o factory WASM direto do arquivo). -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1020'/%3E%3Cg fill='%2338bdf8'%3E%3Crect x='6' y='12' width='3' height='8' rx='1.5'/%3E%3Crect x='11' y='8' width='3' height='16' rx='1.5'/%3E%3Crect x='16' y='5' width='3' height='22' rx='1.5'/%3E%3Crect x='21' y='9' width='3' height='14' rx='1.5'/%3E%3Crect x='26' y='13' width='3' height='6' rx='1.5'/%3E%3C/g%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
