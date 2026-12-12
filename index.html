@@ -13,6 +13,45 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <!-- ===================== BARRA LATERAL DE COMANDOS ===================== -->
+  <nav class="rail" id="rail" aria-label="Barra de comandos">
+    <button type="button" class="rail-item" data-rail="transcribe" title="Ir para a transcrição">
+      <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm7 9a7 7 0 0 1-6 6.93V21h-2v-2.07A7 7 0 0 1 5 12h2a5 5 0 0 0 10 0h2Z"/></svg>
+      <span>Transcrição</span>
+    </button>
+
+    <div class="rail-group">
+      <button type="button" class="rail-item" data-rail="record" aria-expanded="false" aria-controls="rail-menu-record" title="Gravações de áudio e vídeo">
+        <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h7A2.5 2.5 0 0 1 16 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 4 17.5v-11Zm13 3.1 3.1-2.3A1 1 0 0 1 19 8.2v7.6a1 1 0 0 1-1.9-.9L17 12.6V9.6Z"/></svg>
+        <span>Gravações</span>
+      </button>
+      <div class="rail-menu hidden" id="rail-menu-record" role="menu">
+        <button type="button" role="menuitem" data-rail-action="record-video">⏺ Gravar vídeo da chamada</button>
+        <button type="button" role="menuitem" data-rail-action="record-file">📁 Carregar áudio gravado…</button>
+      </div>
+    </div>
+
+    <div class="rail-group">
+      <button type="button" class="rail-item" data-rail="insights" aria-expanded="false" aria-controls="rail-menu-insights" title="Insights de IA">
+        <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.5 12.8 7.2 17.5 9 12.8 10.8 11 15.5 9.2 10.8 4.5 9 9.2 7.2 11 2.5Zm7.5 8.6 1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3 1.3-3.4ZM6 14.2l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1 1-2.6Z"/></svg>
+        <span>Insights</span>
+      </button>
+      <div class="rail-menu hidden" id="rail-menu-insights" role="menu">
+        <button type="button" role="menuitem" data-ai-task="summary">📝 Resumo executivo</button>
+        <button type="button" role="menuitem" data-ai-task="critical">🧭 Analítico · governança</button>
+        <button type="button" role="menuitem" data-ai-task="questions">❓ Sugestão de perguntas</button>
+        <button type="button" role="menuitem" data-ai-task="topic">🌐 Análise do tema</button>
+      </div>
+    </div>
+
+    <div class="rail-spacer"></div>
+
+    <button type="button" class="rail-item" data-rail="settings" title="Configurações gerais">
+      <svg class="rail-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6Z"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
@@ -46,7 +85,7 @@
     <main class="layout">
       <!-- ===================== PAINEL DE CONTROLES ===================== -->
       <aside class="panel controls">
-        <section class="step">
+        <section class="step" id="step-source">
           <h2><span class="step-num">1</span> Onde está a reunião?</h2>
           <div class="source-grid" role="radiogroup" aria-label="Fonte de áudio">
             <button type="button" class="source-card selected" data-source="meet" role="radio" aria-checked="true">
@@ -65,7 +104,7 @@
           </p>
         </section>
 
-        <section class="step">
+        <section class="step" id="step-model">
           <h2><span class="step-num">2</span> Modelo de IA <span class="badge-free">grátis</span></h2>
           <label class="field">
             <span id="model-field-label">Modelo Whisper (local)</span>
@@ -119,7 +158,7 @@
           </div>
         </section>
 
-        <section class="step">
+        <section class="step" id="step-transcribe">
           <h2><span class="step-num">3</span> Transcrever</h2>
           <button type="button" class="btn primary big" id="btn-start" disabled>
             <span class="btn-ico" id="btn-start-ico">●</span>
@@ -130,7 +169,7 @@
             <button type="button" class="btn ghost" id="btn-demo">▶&nbsp; Testar com exemplo</button>
           </div>
 
-          <div class="record-box">
+          <div class="record-box" id="record-box">
             <label class="check-row">
               <input type="checkbox" id="record-toggle">
               <span>⏺ Gravar vídeo da chamada</span>
@@ -162,7 +201,7 @@
           </dl>
         </section>
 
-        <section class="step">
+        <section class="step" id="step-ai">
           <h2><span class="step-num">4</span> Resumo e análise com IA <span class="badge-free">grátis</span></h2>
           <label class="field">
             <span>IA para resumos, análises e documentos</span>
@@ -189,6 +228,7 @@
             <button type="button" class="btn ghost" data-ai-task="doc">📄 Documento (ata)</button>
             <button type="button" class="btn ghost" data-ai-task="critical">🧭 Análise crítica · governança</button>
             <button type="button" class="btn ghost" data-ai-task="questions">❓ Perguntas · auditoria interna</button>
+            <button type="button" class="btn ghost" data-ai-task="topic">🌐 Análise do tema</button>
           </div>
 
           <label class="field ai-custom-field">
@@ -295,6 +335,64 @@
       </div>
     </footer>
   </div>
+
+  <!-- ===================== CONFIGURAÇÕES GERAIS ===================== -->
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <header class="settings-head">
+      <h2 id="settings-title">⚙️ Configurações gerais</h2>
+      <button type="button" class="btn small" id="btn-settings-close" aria-label="Fechar">✕</button>
+    </header>
+    <div class="settings-body">
+      <section class="settings-section">
+        <h3>Transcrição</h3>
+        <label class="field">
+          <span>Idioma da reunião</span>
+          <select id="set-lang">
+            <option value="pt">Português</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="auto">Detectar automaticamente</option>
+          </select>
+        </label>
+        <p class="hint">Vale para as próximas transcrições — fica salvo apenas neste navegador.</p>
+      </section>
+
+      <section class="settings-section">
+        <h3>Gravação</h3>
+        <label class="check-row">
+          <input type="checkbox" id="set-record-toggle">
+          <span>⏺ Gravar o vídeo por padrão ao iniciar a transcrição</span>
+        </label>
+        <label class="field">
+          <span>Formato do vídeo</span>
+          <select id="set-record-format"></select>
+        </label>
+      </section>
+
+      <section class="settings-section">
+        <h3>Dados e privacidade</h3>
+        <p class="hint">
+          Chaves de API e preferências ficam <strong>apenas no <code>localStorage</code> deste navegador</strong>
+          — nada é enviado para um servidor nosso. O Whisper roda 100&nbsp;% local.
+        </p>
+        <button type="button" class="btn ghost danger-ghost" id="btn-clear-data">🗑 Apagar chaves e preferências salvas</button>
+      </section>
+
+      <section class="settings-section">
+        <h3>Sobre</h3>
+        <p class="hint">
+          TranscriptAll <strong id="set-version">…</strong> ·
+          <a href="https://github.com/rloborj/TranscriptAll-App" target="_blank" rel="noopener">repositório</a> ·
+          <a href="https://github.com/rloborj/TranscriptAll-App/releases" target="_blank" rel="noopener">Releases</a>
+          — transcrição ao vivo com IA gratuita, sem custo e sem nuvem por padrão.
+        </p>
+      </section>
+    </div>
+    <footer class="settings-foot">
+      <button type="button" class="btn primary" id="btn-settings-done">Concluir</button>
+    </footer>
+  </dialog>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 

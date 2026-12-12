@@ -9,6 +9,27 @@ vira uma tag `vX.Y.Z` que dispara o [workflow do GitHub Actions](.github/workflo
 o qual valida a versão, empacota e publica o Release com o
 `TranscriptAll-X.Y.Z.zip` e as notas extraídas deste arquivo.
 
+## [1.2.0] — 2026-12-12
+
+### Adicionado
+
+- **Barra lateral de comandos** fixa à esquerda (vira barra inferior no celular),
+  no estilo de apps de produtividade:
+  - **Transcrição** — rola até o passo 3 (iniciar/pausar) com destaque visual;
+  - **Gravações** — menu com *⏺ Gravar vídeo da chamada* (ativa a opção e leva
+    ao painel) e *📁 Carregar áudio gravado* (abre o seletor de arquivo);
+  - **Insights** — menu com atalhos para 📝 Resumo executivo, 🧭 Analítico ·
+    governança, ❓ Sugestão de perguntas e 🌐 Análise do tema (disparam a tarefa
+    no passo 4);
+  - **Ajustes** — botão de engrenagem que abre o modal de **Configurações gerais**;
+  - destaque automático do item ativo conforme a rolagem (IntersectionObserver).
+- **🌐 Análise do tema** como nova tarefa de IA no passo 4: contexto, argumentos e
+  posições, evidências citadas, divergências e conclusões vs. pendências.
+- **Configurações gerais** (modal): idioma da reunião (agora persistido em
+  `transcriptall.lang`), gravar vídeo por padrão e formato do vídeo (sincronizados
+  com o passo 3), apagar chaves e preferências salvas, e *Sobre* com a versão
+  lida do manifest.
+
 ## [1.1.1] — 2026-12-12
 
 ### Adicionado
@@ -73,6 +94,7 @@ Versão inicial.
 - Correções de estabilidade: eliminação de `blob:` do CSP (WASM importado
   direto) e README com links do repo público.
 
+[1.2.0]: https://github.com/rloborj/TranscriptAll-App/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/rloborj/TranscriptAll-App/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rloborj/TranscriptAll-App/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rloborj/TranscriptAll-App/releases/tag/v1.0.0

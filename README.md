@@ -202,8 +202,11 @@ depois modelos muito baratos, depois o Gemini:
    **Salvar** — o app valida a chave na hora. Uma chave só libera todos os modelos OpenRouter.
 3. Para **Gemini**: use a mesma chave do AI Studio do passo 2.
 4. Clique em **📝 Resumo executivo**, **🔎 Pontos-chave**, **✅ Ações e tarefas**,
-   **📄 Documento (ata)**, **🧭 Análise crítica · governança** ou
-   **❓ Perguntas · auditoria interna** — ou escreva seu próprio pedido e clique em **✨ Gerar**.
+   **📄 Documento (ata)**, **🧭 Análise crítica · governança**,
+   **❓ Perguntas · auditoria interna** ou **🌐 Análise do tema** — ou escreva seu
+   próprio pedido e clique em **✨ Gerar**. Os atalhos **📝 Resumo**, **🧭 Analítico**,
+   **❓ Perguntas** e **🌐 Análise do tema** também estão na **barra lateral esquerda**
+   (Insights).
 
 A **🧭 Análise crítica** devolve insights no estilo de auditoria interna: o que ficou
 claro, lacunas e pontos cegos, sinais de risco (operação, conformidade, fraude),
@@ -212,6 +215,8 @@ fala que o sustenta. A **❓ Perguntas sugeridas** monta 12–15 perguntas de
 aprofundamento em quatro eixos (mapeamento de processos, riscos, controles e
 governança), com a justificativa de cada uma ligada ao que foi discutido — útil para
 entrevistas de mapeamento de processos, avaliação de riscos e testes de controle.
+A **🌐 Análise do tema** destrincha o assunto central da conversa: contexto,
+argumentos e posições, evidências citadas, divergências e conclusões vs. pendências.
 
 O resultado abre abaixo da transcrição, com **Copiar**, **Cancelar** (durante a geração)
 e **Fechar**. As chaves ficam apenas no `localStorage` deste navegador; as requisições
@@ -221,11 +226,16 @@ modelo indisponível etc.).
 
 ## Recursos
 
+- **Barra lateral de comandos** (fixa à esquerda; vira barra inferior no celular):
+  atalhos para **Transcrição**, **Gravações** (gravar vídeo / carregar áudio),
+  **Insights de IA** (resumo, analítico, perguntas, análise do tema) e o botão de
+  **engrenagem** das **Configurações gerais** (idioma, formato padrão de vídeo,
+  apagar dados e sobre)
 - Transcrição ao vivo com marcação de tempo por trecho
 - **Carregar áudio gravado** (wav, mp3, m4a, ogg, webm, aac, flac) e transcrever de uma vez, com barra de progresso
 - **Pausar / Retomar** a captura (ao vivo/demonstração)
 - **Gravar o vídeo da chamada** em MP4 ou WebM, com download automático ao parar
-- **Resumos, pontos-chave, listas de ações e atas** com IA (modelos grátis e baratos via OpenRouter, ou Gemini)
+- **Resumos, pontos-chave, listas de ações, atas, análises de governança, perguntas de auditoria e análise do tema** com IA (modelos grátis e baratos via OpenRouter, ou Gemini)
 - Modelos Whisper: **Tiny (~80 MB)**, **Base (~150 MB, recomendado)** e **Small (~500 MB)**
 - **Gemini Transcribe Live 1**, **Gemini 3.5 Transcribe Live**, **Gemini 3.5
   Transcribe** ou **Gemini 3.8 Flash** na nuvem (opcional, chave gratuita do AI Studio)

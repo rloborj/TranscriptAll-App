@@ -91,6 +91,14 @@ const els = {
   pendingIndicator: $('pending-indicator'),
   liveLabel: $('live-label'),
   toasts: $('toasts'),
+  // Barra lateral de comandos e configurações gerais
+  railItems: Array.from(document.querySelectorAll('.rail-item')),
+  settingsDialog: $('settings-dialog'),
+  setLang: $('set-lang'),
+  setRecordToggle: $('set-record-toggle'),
+  setRecordFormat: $('set-record-format'),
+  btnClearData: $('btn-clear-data'),
+  setVersion: $('set-version'),
 };
 
 const HINTS = {
@@ -749,6 +757,11 @@ els.btnRetryModel.addEventListener('click', () => {
 els.langSelect.addEventListener('change', () => {
   transcriber.language = els.langSelect.value;
   transcript.language = els.langSelect.value;
+  try {
+    localStorage.setItem('transcriptall.lang', els.langSelect.value);
+  } catch {
+    /* localStorage indisponível */
+  }
 });
 
 els.btnStart.addEventListener('click', () => {
@@ -1052,6 +1065,18 @@ const AI_TASKS = {
       'e não invente fatos ausentes da transcrição.\n\n' +
       `--- TRANSCRIÇÃO ---\n${t}`,
   },
+  topic: {
+    title: 'Análise do tema discutido',
+    build: (t) =>
+      'Analise o tema central da conversa na transcrição abaixo e responda em markdown com as seções:\n' +
+      '1. **Tema e contexto** — qual é o assunto central e por que está sendo tratado agora;\n' +
+      '2. **Argumentos e posições** — o que é sustentado em cada lado (cite quem falou, quando citado);\n' +
+      '3. **Evidências citadas** — números, fatos, prazos e referências usados nos argumentos;\n' +
+      '4. **Divergências** — onde há discordância, ambiguidade ou informações conflitantes;\n' +
+      '5. **Conclusões e pendências** — o que ficou decidido sobre o tema e o que permanece em aberto.\n' +
+      'Use apenas informações da transcrição; o que não estiver nela é lacuna — declare como tal.\n\n' +
+      `--- TRANSCRIÇÃO ---\n${t}`,
+  },
 };
 
 function currentAiModel() {
@@ -1295,6 +1320,205 @@ els.recordFormat.addEventListener('change', () => {
   updateRecordHint();
 });
 
+// ------------------------------------------------- Barra lateral (comandos)
+
+function closeRailMenus() {
+  for (const menu of document.querySelectorAll('.rail-menu')) menu.classList.add('hidden');
+  for (const item of document.querySelectorAll('.rail-item[aria-expanded]')) {
+    item.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function toggleRailMenu(item) {
+  const menu = document.getElementById(item.getAttribute('aria-controls'));
+  if (!menu) return;
+  const willOpen = menu.classList.contains('hidden');
+  closeRailMenus();
+  if (willOpen) {
+    menu.classList.remove('hidden');
+    item.setAttribute('aria-expanded', 'true');
+  }
+}
+
+function flash(el) {
+  if (!el) return;
+  el.classList.remove('flash');
+  void el.offsetWidth; // reinicia a animação se já estiver rodando
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1800);
+}
+
+function goToStep(sectionId, flashTarget) {
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  flash(flashTarget || section);
+}
+
+for (const item of els.railItems) {
+  item.addEventListener('click', () => {
+    const target = item.dataset.rail;
+    if (target === 'record' || target === 'insights') {
+      toggleRailMenu(item);
+      return;
+    }
+    closeRailMenus();
+    if (target === 'transcribe') goToStep('step-transcribe');
+    else if (target === 'settings') openSettings();
+    else if (target === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+document.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+
+  // Ações dos menus da barra lateral
+  const action = target.closest('[data-rail-action]');
+  if (action) {
+    closeRailMenus();
+    if (action.dataset.railAction === 'record-video') {
+      if (!els.recordToggle.checked) {
+        els.recordToggle.checked = true;
+        els.recordToggle.dispatchEvent(new Event('change'));
+      }
+      goToStep('step-transcribe', $('record-box'));
+      toast('Gravação de vídeo ativada — começa junto com a transcrição.', 'info', 3500);
+    } else if (action.dataset.railAction === 'record-file') {
+      goToStep('step-transcribe');
+      els.btnFile.click();
+    }
+    return;
+  }
+
+  // Tarefa de IA acionada pela barra lateral: fecha o menu e vai ao passo 4
+  if (target.closest('.rail [data-ai-task]')) {
+    closeRailMenus();
+    goToStep('step-ai');
+    return;
+  }
+
+  // Clique fora fecha os menus abertos
+  if (!target.closest('.rail-group')) closeRailMenus();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeRailMenus();
+});
+
+// Destaque do item ativo conforme a seção visível na rolagem
+const RAIL_SECTIONS = [
+  ['step-source', 'transcribe'],
+  ['step-model', 'transcribe'],
+  ['step-transcribe', 'transcribe'],
+  ['step-ai', 'insights'],
+];
+const railSpy = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const rail = RAIL_SECTIONS.find(([id]) => id === entry.target.id)?.[1];
+      if (!rail) continue;
+      for (const item of els.railItems) {
+        item.classList.toggle('active', item.dataset.rail === rail);
+      }
+    }
+  },
+  { rootMargin: '-25% 0px -55% 0px' }
+);
+for (const [id] of RAIL_SECTIONS) {
+  const el = document.getElementById(id);
+  if (el) railSpy.observe(el);
+}
+
+// ------------------------------------------------- Configurações gerais
+
+function syncSettingsFromMain() {
+  els.setLang.value = els.langSelect.value;
+  els.setRecordToggle.checked = els.recordToggle.checked;
+  // Copia as opções de formato testadas no navegador (inclui as desabilitadas)
+  els.setRecordFormat.innerHTML = els.recordFormat.innerHTML;
+  els.setRecordFormat.value = els.recordFormat.value;
+}
+
+function openSettings() {
+  syncSettingsFromMain();
+  if (typeof els.settingsDialog.showModal === 'function') {
+    els.settingsDialog.showModal();
+  } else {
+    els.settingsDialog.setAttribute('open', '');
+  }
+}
+
+function closeSettings() {
+  if (typeof els.settingsDialog.close === 'function') els.settingsDialog.close();
+  else els.settingsDialog.removeAttribute('open');
+}
+
+els.setLang.addEventListener('change', () => {
+  els.langSelect.value = els.setLang.value;
+  els.langSelect.dispatchEvent(new Event('change'));
+});
+
+els.setRecordToggle.addEventListener('change', () => {
+  els.recordToggle.checked = els.setRecordToggle.checked;
+  els.recordToggle.dispatchEvent(new Event('change'));
+});
+
+els.setRecordFormat.addEventListener('change', () => {
+  if (!els.setRecordFormat.value) return;
+  els.recordFormat.value = els.setRecordFormat.value;
+  els.recordFormat.dispatchEvent(new Event('change'));
+});
+
+$('btn-settings-close').addEventListener('click', closeSettings);
+$('btn-settings-done').addEventListener('click', closeSettings);
+// Clique no fundo (fora do conteúdo) fecha o dialog
+els.settingsDialog.addEventListener('click', (event) => {
+  if (event.target === els.settingsDialog) closeSettings();
+});
+
+els.btnClearData.addEventListener('click', () => {
+  const ok = confirm(
+    'Apagar todas as chaves de API e preferências salvas neste navegador? ' +
+      'Você precisará informar as chaves de novo para usar o Gemini ou as IAs de resumo.'
+  );
+  if (!ok) return;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('transcriptall.')) localStorage.removeItem(key);
+    }
+  } catch {
+    /* localStorage indisponível */
+  }
+  toast('Chaves e preferências apagadas. Recarregando…', 'ok', 2500);
+  setTimeout(() => location.reload(), 900);
+});
+
+async function loadAppVersion() {
+  // Extensão (chrome-extension://…/index.html) e pacote dist/extension têm o
+  // manifest.json na raiz; o app web servido pela raiz do repo tem em extension/.
+  const inExtensionPackage =
+    location.protocol === 'chrome-extension:' || location.pathname.includes('extension');
+  const paths = inExtensionPackage
+    ? ['./manifest.json', './extension/manifest.json']
+    : ['./extension/manifest.json', './manifest.json'];
+  for (const path of paths) {
+    try {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.version) {
+        els.setVersion.textContent = data.version;
+        return;
+      }
+    } catch {
+      /* tenta o próximo caminho */
+    }
+  }
+  els.setVersion.textContent = '—';
+}
+
 // ---------------------------------------------------------------- Inicialização
 
 function init() {
@@ -1320,6 +1544,16 @@ function init() {
     els.modelSelect.value = 'gemini-transcribe-live-1';
   }
 
+  // Restaura o idioma preferido (configurações gerais)
+  try {
+    const savedLang = localStorage.getItem('transcriptall.lang');
+    if (savedLang && Array.from(els.langSelect.options).some((o) => o.value === savedLang)) {
+      els.langSelect.value = savedLang;
+    }
+  } catch {
+    /* localStorage indisponível */
+  }
+
   transcript.model = exportModelName(els.modelSelect.value);
   transcript.language = els.langSelect.value;
   transcriber.language = els.langSelect.value;
@@ -1334,6 +1568,9 @@ function init() {
   // Passo 4: catálogo de IAs para resumos/análises
   initAiSelect();
   updateAiPanel();
+
+  // Configurações gerais: versão exibida no modal
+  loadAppVersion();
 
   const initial = els.modelSelect.value;
   if (isGeminiModel(initial)) {
