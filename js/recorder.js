@@ -7,13 +7,18 @@
  * Formatos candidatos testados em tempo de execução com
  * MediaRecorder.isTypeSupported; a recomendação é o primeiro suportado
  * nesta ordem: MP4 (compatibilidade total) → WebM VP9 → WebM VP8.
+ *
+ * O MP4 usa `avc3` (parameter sets in-band) em vez de `avc1`: a captura de
+ * tela pode mudar de resolução no meio da gravação e o avc1 dispara o erro
+ * "codec description is not supposed to change during the entire recording"
+ * na página de erros da extensão.
  */
 
 export const VIDEO_FORMATS = [
   {
     id: 'mp4',
     label: 'MP4 · H.264 + AAC',
-    mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    mime: 'video/mp4;codecs=avc3.42E01E,mp4a.40.2',
     ext: 'mp4',
     desc: 'abre em qualquer aparelho, player e editor (Windows, celular, PowerPoint, WhatsApp)',
   },
