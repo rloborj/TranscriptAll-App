@@ -1,6 +1,6 @@
 # TranscriptAll
 
-Transcrição **em tempo real** de reuniões no **Google Meet**, **Microsoft Teams** e **Zoom**, com **IA 100% gratuita**: por padrão o modelo Whisper roda localmente no navegador (WebGPU), sem API key, sem custo e **sem enviar o áudio para lugar nenhum** — e, opcionalmente, você pode usar o **Gemini 3.5 Transcribe** na nuvem com uma chave gratuita do Google AI Studio.
+Transcrição **em tempo real** de reuniões no **Google Meet**, **Microsoft Teams** e **Zoom**, com **IA 100% gratuita**: por padrão o modelo Whisper roda localmente no navegador (WebGPU), sem API key, sem custo e **sem enviar o áudio para lugar nenhum** — e, opcionalmente, você pode usar o **Gemini 3.5 Transcribe** ou o **Gemini 3.8 Flash** na nuvem com uma chave gratuita do Google AI Studio.
 
 📄 **Código-fonte:** [github.com/rloborj/TranscriptAll-App](https://github.com/rloborj/TranscriptAll-App) · ⬇️ **Extensão do Chrome:** [Releases](https://github.com/rloborj/TranscriptAll-App/releases)
 
@@ -104,23 +104,30 @@ aba, **sem precisar do `node server.js`**. A extensão não pede nenhuma permiss
 
 ## Gemini na nuvem (opcional)
 
-Além dos modelos Whisper locais, o seletor de modelo oferece o **Gemini 3.5 Transcribe** —
-o modelo de transcrição (STT) da Google, com detecção automática de idioma, pontuação
-e tratamento de ruído. Ele roda **na nuvem do Google** e é indicado para quem quer
-transcrição sem depender da GPU do PC.
+Além dos modelos Whisper locais, o seletor de modelo oferece dois modelos Gemini na
+nuvem, ambos com a mesma chave gratuita do AI Studio:
+
+- **Gemini 3.5 Transcribe** — modelo de transcrição (STT) da Google, com detecção
+  automática de idioma, pontuação e tratamento de ruído;
+- **Gemini 3.8 Flash** — modelo geral multimodal da Google, usado também para
+  transcrever (o áudio vai embutido na requisição).
+
+Ambos rodam **na nuvem do Google** e são indicados para quem quer transcrição sem
+depender da GPU do PC.
 
 ### Como ativar
 
 1. Crie uma chave de API **grátis** em
    [aistudio.google.com/apikeys](https://aistudio.google.com/apikeys) (login com qualquer conta Google).
-2. No app, escolha **Gemini 3.5 Transcribe** no seletor de modelo.
+2. No app, escolha **Gemini 3.5 Transcribe** ou **Gemini 3.8 Flash** no seletor de modelo.
 3. Cole a chave no painel que aparece e clique em **Salvar** — o app valida a chave na hora.
 4. Pronto: use ao vivo, a demonstração ou carregue um áudio gravado normalmente.
 
 ### Sobre assinaturas e custos
 
-- O **Gemini 3.5 Transcribe é gratuito ("free of charge") no plano free da API** —
-  com uma chave gratuita você já pode usá-lo à vontade dentro dos limites do plano.
+- O **Gemini 3.5 Transcribe e o Gemini 3.8 Flash são gratuitos ("free of charge")
+  no plano free da API** —
+  com uma chave gratuita você já pode usá-los à vontade dentro dos limites do plano.
 - **Assinaturas consumidoras do Google** (Google AI Plus / Google AI Pro) **não são
   necessárias** e não fornecem cota de API: a API Gemini usa chave do AI Studio com
   seu próprio plano gratuito/pago. Quem quiser limites maiores pode ativar a cobrança
@@ -199,7 +206,7 @@ modelo indisponível etc.).
 - **Gravar o vídeo da chamada** em MP4 ou WebM, com download automático ao parar
 - **Resumos, pontos-chave, listas de ações e atas** com IA (modelos grátis e baratos via OpenRouter, ou Gemini)
 - Modelos Whisper: **Tiny (~80 MB)**, **Base (~150 MB, recomendado)** e **Small (~500 MB)**
-- **Gemini 3.5 Transcribe** na nuvem (opcional, chave gratuita do AI Studio)
+- **Gemini 3.5 Transcribe** ou **Gemini 3.8 Flash** na nuvem (opcional, chave gratuita do AI Studio)
 - Idiomas: Português (padrão), English, Español, Français ou detecção automática
 - **Copiar** a transcrição inteira
 - **Exportar** em `.txt`, `.srt`, `.vtt` ou `.json`
@@ -265,7 +272,8 @@ TranscriptAll/
 getDisplayMedia → AudioContext (16 kHz) → AudioWorklet (1600 amostras/bloco)
    → VAD por energia (pré-rolagem 240 ms · confirmação 260 ms · hangover 600 ms)
    → fila FIFO → [Whisper local (mel-spectrogram → encoder → decoder)
-                  ou Gemini 3.5 Transcribe (WAV 16 kHz → base64 → API)] → UI
+                  ou Gemini na nuvem (WAV 16 kHz → base64 → Interactions API para o
+                  3.5 Transcribe / generateContent para o 3.8 Flash)] → UI
 ```
 
 - **WebGPU** com precisão `fp16` quando a GPU suporta `shader-f16`; caso contrário `fp32`; sem WebGPU, fallback **WASM**.

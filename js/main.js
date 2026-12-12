@@ -20,9 +20,9 @@ import {
 import { generateText, getAiKey, setAiKey, verifyProvider } from './llm.js';
 import {
   isGeminiModel,
+  geminiModelId,
   getStoredKey,
   storeKey,
-  GEMINI_MODEL,
 } from './gemini.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,7 +145,7 @@ function toast(message, type = 'info', ms = 5200) {
 
 /** Nome do modelo nos metadados exportados (JSON). */
 function exportModelName(modelKey) {
-  return isGeminiModel(modelKey) ? GEMINI_MODEL : `whisper-${modelKey}`;
+  return isGeminiModel(modelKey) ? geminiModelId(modelKey) : `whisper-${modelKey}`;
 }
 
 /** Mostra/esconde o painel da chave e ajusta o rótulo do campo. */

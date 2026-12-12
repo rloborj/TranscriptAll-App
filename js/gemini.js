@@ -1,9 +1,13 @@
 /**
- * TranscriptAll — Gemini 3.5 Transcribe (Google AI Studio).
+ * TranscriptAll — Gemini (Google AI Studio) para transcrição na nuvem.
  *
- * Cliente REST da API Gemini para transcrição na nuvem. Requer uma chave de
- * API criada em https://aistudio.google.com/apikeys — a chave é gratuita e o
- * modelo Gemini 3.5 Transcribe é "free of charge" no plano free da API.
+ * Cliente REST da API Gemini com dois modelos opcionais:
+ *  - Gemini 3.5 Transcribe: modelo dedicado de STT (via Interactions API);
+ *  - Gemini 3.8 Flash: modelo geral multimodal (via generateContent com o
+ *    áudio embutido), usado também para transcrever.
+ *
+ * Requer uma chave criada em https://aistudio.google.com/apikeys — a chave é
+ * gratuita e os dois modelos são "free of charge" no plano free da API.
  *
  * A chave fica apenas no localStorage deste navegador. O áudio de cada trecho
  * vai direto do navegador para o Google (não passa pelo servidor local).
@@ -15,7 +19,11 @@ const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 export const GEMINI_MODEL = 'gemini-3.5-transcribe';
 export const GEMINI_LABEL = 'Gemini 3.5 Transcribe';
 
-/** Valor da <option> que ativa o backend Gemini no seletor de modelo. */
+/** Modelo geral Gemini (multimodal) usado também para transcrever. */
+export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
+export const GEMINI_FLASH_LABEL = 'Gemini 3.8 Flash';
+
+/** Valor da <option> que ativa o backend Gemini dedicado no seletor. */
 export const GEMINI_SELECT_VALUE = 'gemini-transcribe';
 
 /** Onde a chave é guardada no localStorage. */
@@ -29,12 +37,40 @@ const LANG_BCP47 = {
   fr: 'fr-FR',
 };
 
+/** Nome do idioma para o prompt do modelo geral. */
+const LANG_NAMES = {
+  pt: 'português do Brasil',
+  en: 'inglês',
+  es: 'espanhol',
+  fr: 'francês',
+};
+
 /** true se o código do seletor corresponde ao backend Gemini. */
 export function isGeminiModel(modelKey) {
   return (
     modelKey === GEMINI_SELECT_VALUE ||
     (typeof modelKey === 'string' && modelKey.startsWith('gemini-'))
   );
+}
+
+/** Id REST do modelo Gemini para a chave do seletor ('gemini-transcribe' → 3.5). */
+export function geminiModelId(modelKey) {
+  if (modelKey === GEMINI_SELECT_VALUE) return GEMINI_MODEL;
+  if (typeof modelKey === 'string' && modelKey.startsWith('gemini-')) return modelKey;
+  return GEMINI_MODEL;
+}
+
+/** Rótulo amigável do modelo Gemini (pill, status, exportação). */
+export function geminiLabel(modelKey) {
+  const id = geminiModelId(modelKey);
+  if (id === GEMINI_MODEL) return GEMINI_LABEL;
+  if (id === GEMINI_FLASH_MODEL) return GEMINI_FLASH_LABEL;
+  return id;
+}
+
+/** true quando o modelo tem endpoint dedicado de transcrição (Interactions API). */
+function isDedicatedTranscribe(modelId) {
+  return modelId === GEMINI_MODEL || modelId.endsWith('-transcribe');
 }
 
 /** Lista de language_codes (vazio = detecção automática). */
@@ -112,7 +148,7 @@ function friendlyError(status, detail) {
         status,
       );
     case 404:
-      return makeError(`Modelo "${GEMINI_MODEL}" indisponível para esta chave.`, 404);
+      return makeError(`Modelo indisponível para esta chave.${d ? ` (${d})` : ''}`, 404);
     case 429:
       return makeError(
         'Limite de requisições do Gemini atingido (plano gratuito). ' +
@@ -163,16 +199,39 @@ async function request(path, { method = 'GET', key, body } = {}) {
 
 /**
  * Confere se a chave acessa o modelo de transcrição.
+ * @param {string} key
+ * @param {string} [model] id REST do modelo (padrão: Gemini 3.5 Transcribe)
  * @returns {Promise<{ok: boolean, message?: string}>}
  */
-export async function verifyKey(key) {
+export async function verifyKey(key, model = GEMINI_MODEL) {
+  // Troca comum de painéis: chave de outro provedor colada aqui.
+  if (/^sk-or-/i.test(key || '')) {
+    return {
+      ok: false,
+      message:
+        'Essa é uma chave do OpenRouter. Cole a chave do Google AI Studio ' +
+        '(começa com AIza…) — a mesma usada na aba de IAs com provedor Gemini.',
+    };
+  }
   try {
-    await request(`/models/${GEMINI_MODEL}`, { key });
+    await request(`/models/${model}`, { key });
     return { ok: true };
   } catch (error) {
     if (error.code === 429) return { ok: true }; // chave válida, só passou do limite
     return { ok: false, message: error.message };
   }
+}
+
+/** Prompt de transcrição para o modelo geral (generateContent). */
+function transcriptionPrompt(lang) {
+  const idioma =
+    lang && lang !== 'auto'
+      ? ` em ${LANG_NAMES[lang] ?? lang}`
+      : ', detectando o idioma automaticamente';
+  return (
+    `Transcreva fielmente este áudio${idioma}. ` +
+    'Responda apenas com o texto da transcrição, sem comentários nem marcações.'
+  );
 }
 
 /** Extrai o texto da resposta (vários formatos possíveis da API). */
@@ -199,25 +258,56 @@ export function extractText(data) {
 
 /**
  * Transcreve um trecho de áudio (Float32 mono @ 16 kHz) via Gemini.
- * @param {{key: string, pcm: Float32Array, lang?: string, sampleRate?: number}} params
+ * @param {{key: string, pcm: Float32Array, lang?: string, sampleRate?: number, model?: string}} params
  * @returns {Promise<string>} texto transcrito ('' se nada foi falado)
  */
-export async function transcribeAudio({ key, pcm, lang, sampleRate = 16000 }) {
+export async function transcribeAudio({ key, pcm, lang, sampleRate = 16000, model }) {
+  const modelId = model ?? GEMINI_MODEL;
   const wav = encodeWav(pcm, sampleRate);
+  const data = isDedicatedTranscribe(modelId)
+    ? await requestInteractions({ key, wav, lang, modelId })
+    : await requestGenerateContent({ key, wav, lang, modelId });
+  const text = isDedicatedTranscribe(modelId) ? extractText(data) : extractCandidateText(data);
+  if (!text && data?.status && data.status !== 'completed') {
+    throw makeError(`A transcrição não foi concluída (status: ${data.status}).`, 'incomplete');
+  }
+  return text;
+}
+
+/** Modelo dedicado (Interactions API com transcription_config). */
+async function requestInteractions({ key, wav, lang, modelId }) {
   const body = {
-    model: `models/${GEMINI_MODEL}`,
+    model: `models/${modelId}`,
     input: [{ type: 'audio', data: toBase64(wav), mime_type: 'audio/wav' }],
     generation_config: {
       transcription_config: { language_codes: languageCodes(lang) },
     },
   };
+  return request('/interactions', { method: 'POST', key, body });
+}
 
-  const data = await request('/interactions', { method: 'POST', key, body });
-  const text = extractText(data);
-  if (!text && data?.status && data.status !== 'completed') {
-    throw makeError(`A transcrição não foi concluída (status: ${data.status}).`, 'incomplete');
-  }
-  return text;
+/** Modelo geral (generateContent com o áudio embutido + prompt de transcrição). */
+async function requestGenerateContent({ key, wav, lang, modelId }) {
+  const body = {
+    contents: [
+      {
+        parts: [
+          { inline_data: { mime_type: 'audio/wav', data: toBase64(wav) } },
+          { text: transcriptionPrompt(lang) },
+        ],
+      },
+    ],
+    generation_config: { temperature: 0, max_output_tokens: 8192 },
+  };
+  return request(`/models/${modelId}:generateContent`, { method: 'POST', key, body });
+}
+
+/** Texto da resposta de generateContent. */
+function extractCandidateText(data) {
+  return (data?.candidates?.[0]?.content?.parts ?? [])
+    .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+    .join('')
+    .trim();
 }
 
 /** lê a chave salva no localStorage ('' se não houver). */

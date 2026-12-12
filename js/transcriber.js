@@ -4,8 +4,9 @@
  * Dois backends trocáveis pelo seletor de modelo:
  *  - Whisper (padrão): pipeline do Transformers.js no próprio PC
  *    (WebGPU quando disponível, senão WASM/CPU) — offline e sem chave;
- *  - Gemini 3.5 Transcribe: API do Google AI Studio com chave gratuita
- *    (js/gemini.js) — áudio vai direto do navegador para o Google.
+ *  - Gemini na nuvem: chave gratuita do Google AI Studio (js/gemini.js) com
+ *    o Gemini 3.5 Transcribe ou o Gemini 3.8 Flash — áudio vai direto do
+ *    navegador para o Google.
  *
  * A fila processa um trecho por vez, na ordem em que chegam.
  * Eventos: 'status' | 'start' | 'result' | 'dropped' | 'idle' | 'error'
@@ -14,10 +15,11 @@
 import { pipeline, env } from '../vendor/transformers/transformers.web.min.js';
 import {
   isGeminiModel,
+  geminiModelId,
+  geminiLabel,
   verifyKey,
   transcribeAudio,
   getStoredKey,
-  GEMINI_LABEL,
 } from './gemini.js';
 
 // Usa os arquivos do ONNX Runtime hospedados localmente (funciona offline
@@ -35,7 +37,7 @@ export const MODELS = {
 
 /** Nome amigável do modelo ativo (para pills e status). */
 export function modelLabel(modelKey) {
-  if (isGeminiModel(modelKey)) return GEMINI_LABEL;
+  if (isGeminiModel(modelKey)) return geminiLabel(modelKey);
   const model = MODELS[modelKey];
   return model ? `Whisper ${model.label}` : String(modelKey ?? '');
 }
@@ -66,6 +68,7 @@ export class Transcriber extends EventTarget {
     super();
     this.pipe = null;
     this.pipeKey = null;       // modelo Whisper já carregado em this.pipe
+    this.pipeDevice = null;    // device usado na criação do pipe ('webgpu'|'wasm')
     this.geminiReady = false;  // chave do Gemini verificada com sucesso
     this.modelKey = null;
     this.device = null;        // 'webgpu' | 'wasm' | 'cloud'
@@ -118,7 +121,7 @@ export class Transcriber extends EventTarget {
         return;
       }
 
-      const check = await verifyKey(key);
+      const check = await verifyKey(key, geminiModelId(modelKey));
       if (!check.ok) {
         console.warn('[TranscriptAll] Chave do Gemini recusada:', check.message);
         this.dispatchEvent(
@@ -140,6 +143,9 @@ export class Transcriber extends EventTarget {
   async #loadWhisper(modelKey) {
     if (this.pipe && this.pipeKey === modelKey) {
       this.modelKey = modelKey;
+      // Reativa o device real do pipeline (this.device pode ter ficado em
+      // 'cloud' depois de uma troca temporária para o Gemini).
+      if (this.pipeDevice) this.device = this.pipeDevice;
       this.dispatchEvent(
         new CustomEvent('status', { detail: { phase: 'ready', device: this.device } }),
       );
@@ -226,6 +232,7 @@ export class Transcriber extends EventTarget {
       this.pipeKey = modelKey;
       this.modelKey = modelKey;
       this.device = device;
+      this.pipeDevice = device;
       this.dispatchEvent(
         new CustomEvent('status', { detail: { phase: 'ready', device } }),
       );
@@ -319,7 +326,12 @@ export class Transcriber extends EventTarget {
     const delays = [5000, 10000, 20000];
     for (let attempt = 0; ; attempt++) {
       try {
-        return await transcribeAudio({ key, pcm: segment.pcm, lang: this.language });
+        return await transcribeAudio({
+          key,
+          pcm: segment.pcm,
+          lang: this.language,
+          model: geminiModelId(this.modelKey),
+        });
       } catch (error) {
         if (error?.code === 429 && attempt < delays.length) {
           await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
