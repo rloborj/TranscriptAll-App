@@ -10,7 +10,6 @@
  */
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-const API_REVISION = '2026-05-20';
 
 /** Modelo dedicado de transcrição (STT) da Google. */
 export const GEMINI_MODEL = 'gemini-3.5-transcribe';
@@ -131,6 +130,9 @@ function friendlyError(status, detail) {
 }
 
 async function request(path, { method = 'GET', key, body } = {}) {
+  // Apenas headers "simples" para o navegador: x-goog-api-key + Content-Type
+  // passam no preflight CORS do Google. Um header extra (ex.: Api-Revision)
+  // faz o Chrome abortar a chamada com TypeError antes de ela sair.
   let res;
   try {
     res = await fetch(BASE_URL + path, {
@@ -138,7 +140,6 @@ async function request(path, { method = 'GET', key, body } = {}) {
       headers: {
         'x-goog-api-key': key,
         'Content-Type': 'application/json',
-        ...(method === 'POST' ? { 'Api-Revision': API_REVISION } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
