@@ -2,7 +2,7 @@
 
 Transcrição **em tempo real** de reuniões no **Google Meet**, **Microsoft Teams** e **Zoom**, com **IA 100% gratuita**: por padrão o modelo Whisper roda localmente no navegador (WebGPU), sem API key, sem custo e **sem enviar o áudio para lugar nenhum** — e, opcionalmente, você pode usar o **Gemini 3.5 Transcribe** na nuvem com uma chave gratuita do Google AI Studio.
 
-📄 **Código-fonte:** [github.com/rloborj/TranscriptAll](https://github.com/rloborj/TranscriptAll) · ⬇️ **Extensão do Chrome:** [Releases](https://github.com/rloborj/TranscriptAll/releases)
+📄 **Código-fonte:** [github.com/rloborj/TranscriptAll-App](https://github.com/rloborj/TranscriptAll-App) · ⬇️ **Extensão do Chrome:** [Releases](https://github.com/rloborj/TranscriptAll-App/releases)
 
 ## Como funciona
 
@@ -77,7 +77,7 @@ aba, **sem precisar do `node server.js`**. A extensão não pede nenhuma permiss
 ### Instalar
 
 1. Baixe o ZIP da última versão em
-   [github.com/rloborj/TranscriptAll/releases](https://github.com/rloborj/TranscriptAll/releases).
+   [github.com/rloborj/TranscriptAll-App/releases](https://github.com/rloborj/TranscriptAll-App/releases).
 2. Extraia o ZIP (gera a pasta `TranscriptAll-x.y.z`).
 3. Abra `chrome://extensions`, ative o **Modo programador** (canto superior direito).
 4. Clique em **Carregar descompactado** e selecione a pasta extraída.
