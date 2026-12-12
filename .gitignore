@@ -1,0 +1,11 @@
+# Dependências de desenvolvimento (o app roda com vendor/ já versionado)
+node_modules/
+
+# Artefatos de build (extensão empacotada)
+dist/
+
+# Logs e lixo do sistema
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store

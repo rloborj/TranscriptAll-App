@@ -1,0 +1,4 @@
+@ECHO OFF
+CD\
+CD DEV\TRANSCRIPTALL
+npm start
