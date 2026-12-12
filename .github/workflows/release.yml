@@ -1,0 +1,100 @@
+# TranscriptAll — publica o Release automaticamente ao enviar uma tag vX.Y.Z.
+#
+# Fluxo: tag v* → valida versão (package.json + manifest + CHANGELOG) →
+# empacota a extensão (tools/package-extension.ps1) → cria o Release no GitHub
+# com o ZIP e as notas extraídas do CHANGELOG.md.
+#
+# Uso:  git tag v1.2.0 && git push origin v1.2.0
+# (a versão em package.json/manifest/CHANGELOG precisa ser 1.2.0 antes)
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validar versão da tag
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $version = $tag -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "Tag '$tag' não é uma versão SemVer (vMAIOR.MENOR.CORREÇÃO)."
+            exit 1
+          }
+
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($pkg -ne $version) {
+            Write-Error "package.json ($pkg) não confere com a tag $tag. Faça o bump antes de taggear."
+            exit 1
+          }
+
+          $manifest = (Get-Content extension/manifest.json -Raw | ConvertFrom-Json).version
+          if ($manifest -ne $version) {
+            Write-Error "extension/manifest.json ($manifest) não confere com a tag $tag."
+            exit 1
+          }
+
+          $changelog = Get-Content CHANGELOG.md -Raw
+          if ($changelog -notmatch [regex]::Escape("## [$version]")) {
+            Write-Error "CHANGELOG.md não tem a entrada '## [$version]'."
+            exit 1
+          }
+
+          Write-Host "Versão validada: $version (package.json, manifest e CHANGELOG conferem)."
+
+      - name: Empacotar extensão
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/package-extension.ps1
+
+      - name: Extrair notas do CHANGELOG
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}' -replace '^v', ''
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -SimpleMatch "## [$version]").LineNumber
+          if (-not $start) { Write-Error "Entrada ## [$version] não encontrada no CHANGELOG."; exit 1 }
+
+          $notes = @()
+          foreach ($line in $lines[($start)..($lines.Count - 1)]) {
+            if ($line -match '^## \[' -and $notes.Count -gt 0) { break }
+            $notes += $line
+          }
+          # Links de rodapé do CHANGELOG ([1.1.0]: https://…) também entram nas notas
+          foreach ($line in $lines) {
+            if ($line -match "^\[$([regex]::Escape($version))\]:") { $notes += $line }
+          }
+          ($notes -join "`n").Trim() | Set-Content release-notes.md -Encoding utf8
+          Write-Host "Notas extraídas ($($notes.Count) linhas)."
+
+      - name: Criar Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $zip = "dist/TranscriptAll-$($tag -replace '^v', '').zip"
+          if (-not (Test-Path $zip)) { Write-Error "ZIP não encontrado: $zip"; exit 1 }
+
+          $existing = gh release view $tag --json tagName --jq .tagName 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing) {
+            Write-Error "O Release $tag já existe — não vou sobrescrevê-lo. Delete-o primeiro se for intencional."
+            exit 1
+          }
+
+          gh release create $tag $zip `
+            --title "TranscriptAll $($tag -replace '^v', '')" `
+            --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Release $tag publicado com $zip."

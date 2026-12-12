@@ -5,8 +5,18 @@ Todas as mudanças notáveis do TranscriptAll. O versionamento segue
 
 A extensão do Chrome usa a mesma versão do repositório
 (`package.json` → `extension/manifest.json` → ZIP do Release), e cada versão
-vira uma tag `vX.Y.Z` com um [Release](https://github.com/rloborj/TranscriptAll-App/releases)
-e o respectivo `TranscriptAll-X.Y.Z.zip`.
+vira uma tag `vX.Y.Z` que dispara o [workflow do GitHub Actions](.github/workflows/release.yml),
+o qual valida a versão, empacota e publica o Release com o
+`TranscriptAll-X.Y.Z.zip` e as notas extraídas deste arquivo.
+
+## [1.1.1] — 2026-12-12
+
+### Adicionado
+
+- **Workflow do GitHub Actions** (`.github/workflows/release.yml`): ao enviar uma
+  tag `vX.Y.Z`, o Actions valida a versão (`package.json`, `extension/manifest.json`
+  e entrada no CHANGELOG), empacota a extensão, extrai as notas do CHANGELOG e
+  cria o Release com o `TranscriptAll-X.Y.Z.zip` — sem passos manuais.
 
 ## [1.1.0] — 2026-12-12
 
@@ -63,5 +73,6 @@ Versão inicial.
 - Correções de estabilidade: eliminação de `blob:` do CSP (WASM importado
   direto) e README com links do repo público.
 
+[1.1.1]: https://github.com/rloborj/TranscriptAll-App/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/rloborj/TranscriptAll-App/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/rloborj/TranscriptAll-App/releases/tag/v1.0.0

@@ -288,6 +288,20 @@ TranscriptAll/
 | `npm run sample` | Regenera `assets/sample-16k.wav` (SAPI do Windows) |
 | `npm run package:ext` | Monta a extensão em `dist/extension/` + `dist/TranscriptAll-<versão>.zip` |
 
+### Publicar uma versão
+
+1. Atualize a versão em `package.json` **e** `extension/manifest.json` (e o
+   `package-lock.json` só nas duas linhas da raiz) e adicione a entrada
+   `## [x.y.z]` no `CHANGELOG.md`.
+2. Commit em `main` e envie a tag — o
+   [GitHub Actions](.github/workflows/release.yml) valida a versão nos três
+   arquivos, empacota, extrai as notas do CHANGELOG e cria o Release com o ZIP:
+
+   ```bash
+   git tag vX.Y.Z
+   git push origin main vX.Y.Z
+   ```
+
 ## Como funciona por baixo (pipeline)
 
 ```

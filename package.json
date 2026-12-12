@@ -1,6 +1,6 @@
 {
   "name": "transcriptall",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Transcrição de áudio em tempo real de reuniões (Google Meet, Microsoft Teams e Zoom) com IA gratuita local — Whisper via WebGPU.",
