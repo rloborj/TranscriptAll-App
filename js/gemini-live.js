@@ -7,10 +7,20 @@
  * parciais (interim) e finais. Não há REST nem preflight CORS aqui — o
  * navegador abre o WebSocket direto para o Google com a chave na query string.
  *
+ * Protocolo (BidiGenerateContent, JSON camelCase):
+ *   → { setup: { model, generationConfig, inputAudioTranscription } }
+ *   ← { setupComplete }
+ *   → { realtimeInput: { audio: { data, mimeType } } }   (blocos de 100 ms)
+ *   → { realtimeInput: { audioStreamEnd: true } }
+ *   ← { serverContent: { interimInputTranscription | inputTranscription | turnComplete } }
+ *
  * Modelo de uso no app: um segmento de áudio = uma sessão. A sessão abre,
- * envia o PCM em blocos de 100 ms, marca o fim do stream (audioStreamEnd)
- * e espera o transcript final. Limite da API: 10 minutos por sessão — nenhum
- * segmento chega perto disso.
+ * envia o PCM, marca o fim do stream e espera o transcript final. Limite da
+ * API: 10 minutos por sessão — nenhum segmento chega perto disso.
+ *
+ * Diagnóstico: cada mensagem enviada/recebida é logada no console com o
+ * prefixo '[TranscriptAll][live]' e, em caso de timeout, o resumo vai junto
+ * do erro mostrado na tela (mensagens recebidas, última mensagem, áudio).
  *
  * Este módulo NÃO importa js/gemini.js (evita ciclo): ele recebe os
  * language_codes já prontos.
@@ -18,6 +28,8 @@
 
 const WS_URL =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+
+const LOG = '[TranscriptAll][live]';
 
 /** Float32 mono [-1, 1] → Int16 PCM little-endian. */
 function toPcm16(pcm) {
@@ -38,6 +50,18 @@ function pcm16ToBase64(samples) {
     binary += String.fromCharCode.apply(null, u8.subarray(i, i + CHUNK));
   }
   return btoa(binary);
+}
+
+/** Nível médio (RMS) do PCM — ajuda a detectar segmento mudo/congelado. */
+function rmsOf(pcm) {
+  if (!pcm || !pcm.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    const v = pcm[i];
+    if (Number.isFinite(v)) sum += v * v;
+    else return NaN; // NaN no áudio = fonte destravada
+  }
+  return Math.sqrt(sum / pcm.length);
 }
 
 function liveError(message, code) {
@@ -82,7 +106,7 @@ export function transcribeLive({
   langCodes = [],
   model,
   sampleRate = 16000,
-  timeoutMs = 30000,
+  timeoutMs,
 }) {
   return new Promise((resolve, reject) => {
     let ws;
@@ -94,6 +118,23 @@ export function transcribeLive({
     }
 
     const samples = toPcm16(pcm);
+    const durationS = samples.length / sampleRate;
+    const rms = rmsOf(pcm);
+    // Streaming chega durante o envio; o final vem logo após o audioStreamEnd.
+    // Prazo generoso cobre processamento mais lento que o tempo real em
+    // segmentos longos (20 s + 2× a duração do áudio, teto de 120 s).
+    const budget = timeoutMs ?? Math.min(120000, 20000 + durationS * 2000);
+
+    const diag = {
+      setupSent: false,
+      setupComplete: false,
+      chunks: 0,
+      streamEnd: false,
+      received: 0,
+      last: '',
+      goAway: '',
+    };
+
     let setupReady = false;
     let streamEnded = false;
     let finalText = '';
@@ -102,8 +143,9 @@ export function transcribeLive({
 
     const cleanup = () => {
       clearTimeout(timer);
+      clearTimeout(graceTimer);
       try {
-        ws.close();
+        ws.close(1000, 'done');
       } catch {
         /* já fechado */
       }
@@ -123,6 +165,17 @@ export function transcribeLive({
       reject(error);
     };
 
+    // Pós-`audioStreamEnd`: quando chega um segmento final e não vem mais
+    // nada em 1,5 s, encerra com o texto acumulado (o `turnComplete` pode
+    // não chegar em todos os modelos).
+    let graceTimer = null;
+    const restartGrace = () => {
+      clearTimeout(graceTimer);
+      graceTimer = setTimeout(() => {
+        if (!settled && finalText) done(finalText);
+      }, 1500);
+    };
+
     const timer = setTimeout(() => {
       if (settled) return;
       // Sem transcript final: aproveita o parcial, se houver algum.
@@ -130,61 +183,102 @@ export function transcribeLive({
         done(finalText || interimText);
         return;
       }
+      const rmsLabel = Number.isNaN(rms) ? 'NaN' : rms.toFixed(3);
+      const detail =
+        `setup=${diag.setupSent ? 'ok' : 'não enviado'}` +
+        `, setupComplete=${diag.setupComplete ? 'sim' : 'não'}` +
+        `, chunks=${diag.chunks}` +
+        `, streamEnd=${diag.streamEnd ? 'ok' : 'não'}` +
+        `, mensagens=${diag.received}` +
+        `, rms=${rmsLabel}` +
+        `, duração=${durationS.toFixed(1)}s` +
+        (diag.goAway ? `, goAway=${diag.goAway.slice(0, 60)}` : '') +
+        (diag.last ? `, última=${diag.last.slice(0, 120)}` : '');
+      console.warn(`${LOG} timeout após ${Math.round(budget / 1000)}s — ${detail}`);
       fail(
         liveError(
-          'A transcrição não chegou a tempo (tempo esgotado aguardando a API do Gemini).',
+          `A transcrição não chegou a tempo (tempo esgotado aguardando a API do Gemini). ` +
+            `[${detail}]`,
           'timeout',
         ),
       );
-    }, timeoutMs);
+    }, budget);
 
-    const sendAudio = () => {
+    /**
+     * Envia o PCM em blocos de 100 ms, com espaçamento (≈5× o tempo real) e
+     * respeitando o buffer do socket — igual a um cliente de streaming, que
+     * não despeja minutos de áudio de uma vez só.
+     */
+    const sendAudio = async () => {
       if (streamEnded || ws.readyState !== WebSocket.OPEN) return;
       streamEnded = true;
+      diag.streamEnd = true;
       const CHUNK = Math.round(sampleRate / 10); // 100 ms por bloco
-      for (let i = 0; i < samples.length; i += CHUNK) {
-        ws.send(
-          JSON.stringify({
-            realtimeInput: {
-              audio: {
-                data: pcm16ToBase64(samples.subarray(i, i + CHUNK)),
-                mimeType: `audio/pcm;rate=${sampleRate}`,
+      const BATCH = 5; // 500 ms de áudio por leva
+      const DELAY_MS = 100; // 100 ms de espera → ~5× mais rápido que o tempo real
+      for (let i = 0; i < samples.length; i += CHUNK * BATCH) {
+        if (settled || ws.readyState !== WebSocket.OPEN) return;
+        while (!settled && ws.bufferedAmount > 2 * 1024 * 1024) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        const end = Math.min(i + CHUNK * BATCH, samples.length);
+        for (let j = i; j < end; j += CHUNK) {
+          ws.send(
+            JSON.stringify({
+              realtimeInput: {
+                audio: {
+                  data: pcm16ToBase64(samples.subarray(j, j + CHUNK)),
+                  mimeType: `audio/pcm;rate=${sampleRate}`,
+                },
               },
-            },
-          }),
-        );
+            }),
+          );
+          diag.chunks++;
+        }
+        await new Promise((r) => setTimeout(r, DELAY_MS));
       }
+      if (settled || ws.readyState !== WebSocket.OPEN) return;
       ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      console.debug(
+        `${LOG} → fim do stream (${diag.chunks} blocos, ${durationS.toFixed(1)}s de áudio)`,
+      );
     };
 
     ws.onopen = () => {
-      ws.send(
-        JSON.stringify({
-          setup: {
-            model,
-            generationConfig: { responseModalities: ['TEXT'] },
-            inputAudioTranscription: { languageCodes: langCodes },
-          },
-        }),
-      );
+      const setup = {
+        setup: {
+          model,
+          generationConfig: { responseModalities: ['TEXT'] },
+          inputAudioTranscription: { languageCodes: langCodes },
+        },
+      };
+      ws.send(JSON.stringify(setup));
+      diag.setupSent = true;
+      console.debug(`${LOG} → setup`, model, langCodes);
       // Redeparação: se o setupComplete não chegar em 5 s, envia mesmo assim.
       setTimeout(() => {
         if (!setupReady && ws.readyState === WebSocket.OPEN) {
+          console.warn(`${LOG} setupComplete não chegou em 5s — enviando áudio mesmo assim`);
           setupReady = true;
           sendAudio();
         }
       }, 5000);
     };
 
-    ws.onmessage = (event) => {
+    const handleMessage = (raw) => {
+      diag.received++;
+      diag.last = String(raw).slice(0, 300);
+      console.debug(`${LOG} ←`, diag.last);
+
       let msg;
       try {
-        msg = JSON.parse(event.data);
+        msg = JSON.parse(raw);
       } catch {
         return;
       }
 
       if (pick(msg, 'setupComplete', 'setup_complete') !== undefined) {
+        diag.setupComplete = true;
         if (!setupReady) {
           setupReady = true;
           sendAudio();
@@ -192,8 +286,18 @@ export function transcribeLive({
         return;
       }
 
-      const err = pick(msg, 'error', 'error');
+      if (pick(msg, 'goAway', 'go_away')) {
+        diag.goAway = String(JSON.stringify(pick(msg, 'goAway', 'go_away')));
+        return;
+      }
+
+      // Erro pode vir aninhado ({error:{...}}) ou no formato google.rpc
+      // de topo ({code, message, status}).
+      const err =
+        pick(msg, 'error', 'error') ||
+        (msg.message && msg.code !== undefined && !msg.serverContent ? msg : null);
       if (err) {
+        console.warn(`${LOG} erro da API:`, err);
         fail(liveError(friendlyLive(err.code, err.message), err.code || 'api'));
         return;
       }
@@ -201,19 +305,37 @@ export function transcribeLive({
       const sc = pick(msg, 'serverContent', 'server_content');
       if (!sc) return;
 
-      const final = pick(sc, 'inputTranscription', 'input_transcription')?.text;
-      if (typeof final === 'string' && final) finalText = final;
+      // VERBATIM (padrão): cada inputTranscription é um segmento novo → acumula.
+      // SMART: o texto vem cumulativo (substitui tudo) → detecta pelo prefixo.
+      const chunk = pick(sc, 'inputTranscription', 'input_transcription')?.text;
+      if (typeof chunk === 'string' && chunk.trim()) {
+        if (finalText && chunk.startsWith(finalText)) finalText = chunk;
+        else finalText = finalText ? `${finalText} ${chunk.trim()}` : chunk.trim();
+        if (streamEnded) restartGrace();
+      }
 
       const interim = pick(sc, 'interimInputTranscription', 'interim_input_transcription')?.text;
       if (typeof interim === 'string' && interim) interimText = interim;
 
-      if (streamEnded && finalText) {
-        done(finalText);
+      const turnDone =
+        pick(sc, 'turnComplete', 'turn_complete') ||
+        pick(sc, 'generationComplete', 'generation_complete');
+      if (streamEnded && turnDone) {
+        done(finalText || interimText);
         return;
       }
-      const turnDone =
-        pick(sc, 'turnComplete', 'turn_complete') || pick(sc, 'generationComplete', 'generation_complete');
-      if (streamEnded && turnDone) done(finalText || interimText);
+      // Sem turnComplete, o último segmento final encerra a sessão depois de
+      // uma breve pausa (respeita eventuais segmentos finais seguintes).
+      if (streamEnded && finalText) restartGrace();
+    };
+
+    ws.onmessage = (event) => {
+      // O servidor envia texto; se vier Blob, converte antes de parsear.
+      if (typeof event.data === 'string') {
+        handleMessage(event.data);
+      } else if (event.data && typeof event.data.text === 'function') {
+        event.data.text().then(handleMessage).catch(() => {});
+      }
     };
 
     ws.onerror = () => {
@@ -222,8 +344,14 @@ export function transcribeLive({
 
     ws.onclose = (event) => {
       if (settled) return;
+      console.debug(`${LOG} close code=${event.code} reason="${event.reason}"`);
       if (finalText || interimText) {
         done(finalText || interimText);
+        return;
+      }
+      // Fechamento normal do servidor: se não veio texto, era áudio mudo.
+      if (event.code === 1000 || event.code === 1001) {
+        done(finalText || interimText || '');
         return;
       }
       const reason = String(event.reason || '').replace(/\s+/g, ' ').trim();
