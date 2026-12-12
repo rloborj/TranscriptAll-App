@@ -201,8 +201,17 @@ depois modelos muito baratos, depois o Gemini:
    [openrouter.ai/keys](https://openrouter.ai/keys) (login com GitHub/Google) e clique em
    **Salvar** — o app valida a chave na hora. Uma chave só libera todos os modelos OpenRouter.
 3. Para **Gemini**: use a mesma chave do AI Studio do passo 2.
-4. Clique em **📝 Resumo executivo**, **🔎 Pontos-chave**, **✅ Ações e tarefas** ou
-   **📄 Documento (ata)** — ou escreva seu próprio pedido e clique em **✨ Gerar**.
+4. Clique em **📝 Resumo executivo**, **🔎 Pontos-chave**, **✅ Ações e tarefas**,
+   **📄 Documento (ata)**, **🧭 Análise crítica · governança** ou
+   **❓ Perguntas · auditoria interna** — ou escreva seu próprio pedido e clique em **✨ Gerar**.
+
+A **🧭 Análise crítica** devolve insights no estilo de auditoria interna: o que ficou
+claro, lacunas e pontos cegos, sinais de risco (operação, conformidade, fraude),
+controles ausentes ou frágeis e tensões/contradições — cada item citando o trecho da
+fala que o sustenta. A **❓ Perguntas sugeridas** monta 12–15 perguntas de
+aprofundamento em quatro eixos (mapeamento de processos, riscos, controles e
+governança), com a justificativa de cada uma ligada ao que foi discutido — útil para
+entrevistas de mapeamento de processos, avaliação de riscos e testes de controle.
 
 O resultado abre abaixo da transcrição, com **Copiar**, **Cancelar** (durante a geração)
 e **Fechar**. As chaves ficam apenas no `localStorage` deste navegador; as requisições

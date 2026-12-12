@@ -1016,6 +1016,42 @@ const AI_TASKS = {
       'Participantes (quando citados), Pauta, Resumo da discussão, Decisões e Encaminhamentos. ' +
       `Use apenas informações da transcrição; não invente dados.\n\n--- TRANSCRIÇÃO ---\n${t}`,
   },
+  critical: {
+    title: 'Análise crítica · governança e controles',
+    build: (t) =>
+      'Você é um auditor interno analisando a transcrição abaixo. Gere insights de análise crítica ' +
+      'em markdown com as seções:\n' +
+      '1. **O que ficou claro** — decisões, fatos e acordos firmados na conversa;\n' +
+      '2. **Lacunas e pontos cegos** — o que não foi abordado ou ficou vago (dados ausentes, ' +
+      'definições ambíguas, responsáveis e prazos indefinidos);\n' +
+      '3. **Sinais de risco** — riscos operacionais, de conformidade, financeiros ou de fraude ' +
+      'mencionados ou implícitos, com dono e impacto quando inferíveis;\n' +
+      '4. **Controles ausentes ou frágeis** — etapas sem verificação, aprovação, segregação de ' +
+      'funções, evidência ou trilha de auditoria;\n' +
+      '5. **Tensões e contradições** — opiniões conflitantes, promessas sem prazo, decisões sem ' +
+      'registro ou rastreabilidade.\n' +
+      'Cite em cada insight o trecho da fala que o sustenta. Não invente informações: ' +
+      'se algo não está na transcrição, é uma lacuna — declare como tal.\n\n' +
+      `--- TRANSCRIÇÃO ---\n${t}`,
+  },
+  questions: {
+    title: 'Perguntas sugeridas · auditoria interna',
+    build: (t) =>
+      'Com base no tema discutido na transcrição abaixo, sugira perguntas de aprofundamento para ' +
+      'uma conversa de mapeamento de processos e auditoria interna. Organize em markdown nas seções:\n' +
+      '1. **Mapeamento de processos** — fluxo, entradas e saídas, responsáveis, gargalos e ' +
+      'pontos de handoff;\n' +
+      '2. **Riscos** — identificação e avaliação (probabilidade, impacto, dono do risco, ' +
+      'cenários de perda ou fraude);\n' +
+      '3. **Controles** — controles preventivos e detectivos, evidências de operação, ' +
+      'segregação de funções, aprovações e trilhas de auditoria;\n' +
+      '4. **Governança** — alinhamento a políticas, indicadores, escalonamento, conformidade ' +
+      'e tomada de decisão.\n' +
+      'Para cada pergunta, acrescente em 1 linha por que ela é relevante para o que foi discutido. ' +
+      'Priorize as 12–15 mais relevantes; não repita perguntas genéricas já respondidas na conversa ' +
+      'e não invente fatos ausentes da transcrição.\n\n' +
+      `--- TRANSCRIÇÃO ---\n${t}`,
+  },
 };
 
 function currentAiModel() {
